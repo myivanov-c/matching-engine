@@ -5,6 +5,11 @@
 #include <functional>
 #include <optional>
 #include <cassert>
+#include <iterator>
+
+using OrderId = std::int64_t;
+using Price = std::int64_t;
+using Quantity = int;
 
 enum class Side {
 	bid, // buy
@@ -12,13 +17,13 @@ enum class Side {
 };
 
 struct Order {
-	std::int64_t		orderId;
-	std::int64_t		price;
-	int					quantity;
-	Side				side;
+	OrderId		orderId;
+	Price		price;
+	Quantity	quantity;
+	Side		side;
 };
 
-struct PriceLevel {
+struct OrdersList {
 	std::list<Order>	orders;
 };
 
@@ -28,11 +33,12 @@ struct CompareDescending {
 
 
 class OrderBook {
-	std::unordered_map<int64_t, std::list<Order>::iterator>	IDs;
-	std::map<std::int64_t, PriceLevel, CompareDescending>	BidSide;
-	std::map<std::int64_t, PriceLevel>						AskSide;
+	std::unordered_map<OrderId, std::list<Order>::iterator>	IDs;
+	std::map<Price, OrdersList, CompareDescending>			BidSide;
+	std::map<Price, OrdersList>								AskSide;
+	std::int64_t											nextId {0};
 
-	bool	cancel(const std::int64_t id) {
+	bool	cancel(const OrderId id) {
 
 		auto IDit { IDs.find(id) };
 
@@ -50,7 +56,7 @@ class OrderBook {
 			atPriceLevel->second.orders.erase(IDit->second);
 
 			if (atPriceLevel->second.orders.empty())
-				bookSide.erase(atPriceLevel); // erase key :
+				bookSide.erase(atPriceLevel); // erase key : value
 		};
 
 		if (IDit->second->side == Side::bid)
@@ -63,6 +69,30 @@ class OrderBook {
 		return true;
 		
 	};
+
+	std::optional<OrderId>	add_limit(Side side, Price price, Quantity quantity) {
+
+		if (price <= 0 || quantity <= 0 || (side != Side::bid && side != Side::ask))
+			return std::nullopt;
+
+		Order order {.orderId {++nextId}, .price {price}, .quantity {quantity}, .side {side}};
+		
+		auto addLimitAt = [price, &order] (auto &bookSide) {
+			
+			auto &level {bookSide[price]};
+
+			level.orders.push_back(order);
+			auto it = std::prev(level.orders.end());
+			return it;
+		};
+
+		if (side == Side::bid)
+			IDs[order.orderId] = addLimitAt(BidSide);
+		else
+			IDs[order.orderId] = addLimitAt(AskSide);
+		
+		return order.orderId;
+	}
 };
 
 int	main(){
