@@ -50,7 +50,7 @@ class OrderBook {
 			atPriceLevel->second.orders.erase(IDit->second);
 
 			if (atPriceLevel->second.orders.empty())
-				bookSide.erase(atPriceLevel); // erase key
+				bookSide.erase(atPriceLevel); // erase key :
 		};
 
 		if (IDit->second->side == Side::bid)
@@ -67,6 +67,7 @@ class OrderBook {
 
 int	main(){
 
+	std::cout << "yo\n";
 	return 0;
 };
 
