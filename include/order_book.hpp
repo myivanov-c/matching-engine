@@ -12,7 +12,7 @@
 
 using OrderId = std::int64_t;
 using Price = std::int64_t;
-using Quantity = int;
+using Quantity = std::int64_t;
 
 enum class Side {
 	bid, // buy
@@ -28,6 +28,7 @@ struct Order {
 
 struct OrdersList {
 	std::list<Order>	orders;
+	Quantity			totalQuantity{0};
 };
 
 struct CompareDescending {
@@ -48,6 +49,8 @@ class OrderBook {
 				auto atPriceLevel { bookSide.find(IDit->second->price) }; 
 
 				assert(atPriceLevel != bookSide.end()); // Usamos assert aqui porque esta condição, lógicamente nunca será falsa. Se for, por algum motivo, o programa para e printa um erro.
+
+				atPriceLevel->second.totalQuantity -= IDit->second->quantity; 
 				atPriceLevel->second.orders.erase(IDit->second);
 
 				if (atPriceLevel->second.orders.empty())
@@ -73,6 +76,7 @@ class OrderBook {
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
 				auto &level {bookSide[price]};
+				level.totalQuantity += order.quantity; // Nova variável total quantity. 
 				level.orders.push_back(order);
 				auto it = std::prev(level.orders.end());
 				return it;
@@ -100,6 +104,41 @@ class OrderBook {
 				return std::nullopt;
 
 			return AskSide.begin()->first;
+		}
+
+		std::optional<std::size_t> order_count_at(Side side, Price price) const {
+
+			auto countAtSide = [price] (auto &bookSide) -> std::optional<std::size_t> {
+
+				auto it = bookSide.find(price);
+				if (it == bookSide.end())
+					return std::nullopt;
+
+				return it->second.orders.size();
+			};
+
+			if (side == Side::bid)
+				return countAtSide(BidSide);
+			else
+				return countAtSide(AskSide);
+		}
+
+		std::optional<Quantity>	total_quantity_at(Side side, Price price) const {
+
+			auto totalQuantityAtSide = [price] (auto &bookSide) -> std::optional<Quantity> {
+
+				auto it = bookSide.find(price);
+				if (it == bookSide.end())
+					return std::nullopt;
+
+				return it->second.totalQuantity;
+			};
+
+			if (side == Side::bid)
+				return totalQuantityAtSide(BidSide);
+			else
+				return totalQuantityAtSide(AskSide);
+
 		}
 	
 	private:
