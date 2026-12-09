@@ -22,7 +22,7 @@ TEST(OrderBook, CancelOrder) {
 
 	ASSERT_TRUE(id.has_value());
 	
-	EXPECT_TRUE	(book.cancel(*id));
+	EXPECT_TRUE	(book.cancel(id->orderId));
 
 	EXPECT_FALSE(book.best_bid().has_value());
 
@@ -41,7 +41,7 @@ TEST(OrderBook, TwoDifferentBidOrdersAndCancel) {
 
 	EXPECT_EQ(book.best_bid(), 140);
 
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	EXPECT_EQ(book.best_bid(), 100);
 
@@ -58,7 +58,7 @@ TEST(OrderBook, TwoSameBidOrdersAndCancel) {
 
 	EXPECT_EQ(book.best_bid(), 100);
 
-	EXPECT_TRUE(book.cancel(*id1));
+	EXPECT_TRUE(book.cancel(id1->orderId));
 
 	EXPECT_EQ(book.best_bid(), 100);
 }
@@ -74,7 +74,7 @@ TEST (OrderBook, TwoDifferentAskOrdersAndCancel) {
 
 	EXPECT_EQ(book.best_ask(), 100);
 
-	EXPECT_TRUE(book.cancel(*id1));
+	EXPECT_TRUE(book.cancel(id1->orderId));
 
 	EXPECT_EQ(book.best_ask(), 140);
 }
@@ -90,7 +90,7 @@ TEST (OrderBook, TwoSameAskOrdersAndCancel) {
 
 	EXPECT_EQ(book.best_ask(), 100);
 
-	EXPECT_TRUE(book.cancel(*id1));
+	EXPECT_TRUE(book.cancel(id1->orderId));
 
 	EXPECT_EQ(book.best_ask(), 100);
 
@@ -155,8 +155,8 @@ TEST (OrderBook, CancelSameOrderTwice) {
 
 	ASSERT_TRUE(id.has_value());
 
-	EXPECT_TRUE(book.cancel(*id));
-	EXPECT_FALSE(book.cancel(*id));
+	EXPECT_TRUE(book.cancel(id->orderId));
+	EXPECT_FALSE(book.cancel(id->orderId));
 }
 
 TEST (OrderBook, AddBidCheckAsk) {
@@ -191,8 +191,8 @@ TEST (OrderBook, TwoOrdersTwoCancel) {
 	ASSERT_TRUE(id1.has_value());
 	ASSERT_TRUE(id2.has_value());
 
-	EXPECT_TRUE(book.cancel(*id1));
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id1->orderId));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	EXPECT_FALSE(book.best_ask().has_value());
 	EXPECT_FALSE(book.best_bid().has_value());
@@ -237,7 +237,7 @@ TEST (OrderBook, CheckOrderCountAtLevelPlusCancelBidSide) {
 
 	EXPECT_EQ(*count, 3);
 
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	count = book.order_count_at(Side::bid, 100);
 
@@ -285,7 +285,7 @@ TEST (OrderBook, CheckOrderCountAtLevelPlusCancelAskSide) {
 
 	EXPECT_EQ(*count, 3);
 
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	count = book.order_count_at(Side::ask, 100);
 
@@ -379,7 +379,7 @@ TEST (OrderBook, CheckIfCanceldRightOrderBidSide) {
 
 	EXPECT_EQ(*totalQuantity, 1093);
 
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	EXPECT_EQ(book.total_quantity_at(Side::bid, 100), 680);
 }
@@ -404,7 +404,212 @@ TEST (OrderBook, CheckIfCanceldRightOrderAskSide) {
 
 	EXPECT_EQ(*totalQuantity, 1093);
 
-	EXPECT_TRUE(book.cancel(*id2));
+	EXPECT_TRUE(book.cancel(id2->orderId));
 
 	EXPECT_EQ(book.total_quantity_at(Side::ask, 100), 680);
+}
+
+
+
+
+TEST (OrderBook, BidTradeTestNoAskSideLeft) {
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::ask, 100, 25);
+	auto id2 = book.add_limit(Side::ask, 100, 413);
+	auto id3 = book.add_limit(Side::ask, 100, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::bid, 100, 2000);		
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_FALSE(book.total_quantity_at(Side::ask, 100).has_value());
+	EXPECT_FALSE(book.best_ask().has_value());
+	EXPECT_EQ(book.total_quantity_at(Side::bid, 100), 907);
+	EXPECT_EQ(book.best_bid(), 100);
+}
+
+
+TEST (OrderBook, BidTradeTestNoPriceMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::ask, 100, 25);
+	auto id2 = book.add_limit(Side::ask, 100, 413);
+	auto id3 = book.add_limit(Side::ask, 100, 655);
+
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::bid, 90, 2000);
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_EQ(book.best_ask(), 100);
+	EXPECT_EQ(book.best_bid(), 90);
+}
+
+
+TEST (OrderBook, BidTradeTestExactMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::ask, 100, 25);
+	auto id2 = book.add_limit(Side::ask, 100, 413);
+	auto id3 = book.add_limit(Side::ask, 100, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::bid, 100, 25);
+	auto id5 = book.add_limit(Side::bid, 100, 413);
+	auto id6 = book.add_limit(Side::bid, 100, 655);
+
+	ASSERT_TRUE(id4.has_value());
+	ASSERT_TRUE(id5.has_value());
+	ASSERT_TRUE(id6.has_value());
+
+	EXPECT_FALSE(book.order_count_at(Side::ask, 100).has_value());
+	EXPECT_FALSE(book.order_count_at(Side::bid, 100).has_value());
+}
+
+
+TEST (OrderBook, BidTradeTestPartialMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::ask, 100, 25);
+	auto id2 = book.add_limit(Side::ask, 102, 413);
+	auto id3 = book.add_limit(Side::ask, 200, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::bid, 103, 439);
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 200), 655);
+	EXPECT_FALSE(book.order_count_at(Side::ask, 100).has_value());
+	EXPECT_FALSE(book.order_count_at(Side::ask, 102).has_value());
+
+	EXPECT_EQ(book.total_quantity_at(Side::bid, 103), 1);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+TEST (OrderBook, AskTradeTestNoBidSideLeft) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::bid, 100, 25);
+	auto id2 = book.add_limit(Side::bid, 100, 413);
+	auto id3 = book.add_limit(Side::bid, 100, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::ask, 100, 2000);		
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_FALSE(book.total_quantity_at(Side::bid, 100).has_value());
+	EXPECT_FALSE(book.best_bid().has_value());
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 100), 907);
+	EXPECT_EQ(book.best_ask(), 100);
+}
+
+
+TEST (OrderBook, AskTradeTestNoPriceMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::bid, 100, 25);
+	auto id2 = book.add_limit(Side::bid, 100, 413);
+	auto id3 = book.add_limit(Side::bid, 100, 655);
+
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::ask, 110, 2000);
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_EQ(book.best_ask(), 110);
+	EXPECT_EQ(book.best_bid(), 100);
+}
+
+
+TEST (OrderBook, AskTradeTestExactMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::bid, 100, 25);
+	auto id2 = book.add_limit(Side::bid, 100, 413);
+	auto id3 = book.add_limit(Side::bid, 100, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::ask, 100, 25);
+	auto id5 = book.add_limit(Side::ask, 100, 413);
+	auto id6 = book.add_limit(Side::ask, 100, 655);
+
+	ASSERT_TRUE(id4.has_value());
+	ASSERT_TRUE(id5.has_value());
+	ASSERT_TRUE(id6.has_value());
+
+	EXPECT_FALSE(book.order_count_at(Side::bid, 100).has_value());
+	EXPECT_FALSE(book.order_count_at(Side::ask, 100).has_value());
+}
+
+
+TEST (OrderBook, AskTradeTestPartialMatch) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::bid, 100, 25);
+	auto id2 = book.add_limit(Side::bid, 102, 413);
+	auto id3 = book.add_limit(Side::bid, 200, 655);
+
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::ask, 103, 439);
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_EQ(book.total_quantity_at(Side::bid, 200), 216);
+	EXPECT_TRUE(book.order_count_at(Side::bid, 100).has_value());
+	EXPECT_TRUE(book.order_count_at(Side::bid, 102).has_value());
+
+	EXPECT_FALSE(book.best_ask().has_value());
 }

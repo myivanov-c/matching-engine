@@ -12,7 +12,7 @@ int	main() {
 
 	std::cout << "IN MAIN: TotalQuantity is: " << *totalQuantity << std::endl;
 
-	book.cancel(*id2);
+	book.cancel(id2->orderId);
 
 	totalQuantity = book.total_quantity_at(Side::bid, 100);
 	std::cout << "IN MAIN AFTER CANCEL: TotalQuantity is: " << *totalQuantity << std::endl;

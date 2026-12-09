@@ -18,6 +18,8 @@ enable_testing()
 add_executable(order_book_tests tests/order_book_test.cpp)
 target_include_directories(order_book_tests PRIVATE include)
 target_compile_options(order_book_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
+target_compile_options(order_book_tests PRIVATE -fsanitize=address,undefined -g)
+target_link_options(order_book_tests PRIVATE -fsanitize=address,undefined)
 target_link_libraries(order_book_tests PRIVATE GTest::gtest_main)
 
 include (GoogleTest)

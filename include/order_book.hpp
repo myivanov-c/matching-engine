@@ -9,6 +9,7 @@
 # include <optional>
 # include <cassert>
 # include <iterator>
+# include <vector>
 
 using OrderId = std::int64_t;
 using Price = std::int64_t;
@@ -35,6 +36,20 @@ struct CompareDescending {
 	bool operator() (std::int64_t a, std::int64_t b) const {return a > b;}
 };
 
+struct Trade {
+
+	OrderId		bidSideOrder;
+	OrderId		askSideOrder;
+	Quantity	quantityTraded;
+	Price		tradedAtPrice;
+};
+
+struct addLimitLog {
+
+	OrderId				orderId;
+	Quantity			quantityLeftToTrade;
+	std::vector<Trade>	trades; // Como não é preciso meter trades nos seus lugares "corretos". Usamos vector em vez de list.
+};
 
 class OrderBook {
 	public:
@@ -66,28 +81,108 @@ class OrderBook {
 			return true;
 		};
 
-		std::optional<OrderId>	add_limit(Side side, Price price, Quantity quantity) {
+		std::optional<addLimitLog>	add_limit(Side side, Price price, Quantity quantity) {
 
 			if (price <= 0 || quantity <= 0 || (side != Side::bid && side != Side::ask))
 				return std::nullopt;
 
 			Order order {.orderId = ++nextId, .price = price, .quantity = quantity, .side = side};
+			addLimitLog log {.orderId = order.orderId };
+
+			auto tradeBid = [&log, &order, this] (auto &ask)
+			{
+				while (order.quantity > 0 && !ask.empty()) {
+					auto bestPriceLevel = ask.begin();
+
+					if (bestPriceLevel->first <= order.price) {
+						Trade		trade;
+						auto &bestOffer = bestPriceLevel->second.orders.front();
+
+						if (bestOffer.quantity >= order.quantity) {
+							trade.quantityTraded = order.quantity;
+							bestOffer.quantity -= order.quantity;
+						}
+						else {
+							trade.quantityTraded = bestOffer.quantity;
+							bestOffer.quantity -= trade.quantityTraded;
+						}
+						bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
+						order.quantity -= trade.quantityTraded;
+
+						trade.askSideOrder = bestOffer.orderId;
+						trade.bidSideOrder = order.orderId;
+						trade.tradedAtPrice = bestOffer.price;
+
+						log.trades.push_back(trade);
+
+						if (bestOffer.quantity == 0)
+							cancel(bestOffer.orderId);   // talvez ver uma versão específica para remover ordens do ID. 
+					}
+					else {
+						break ;
+					}
+				}
+			};
+
+			auto tradeAsk = [&log, &order, this] (auto &bid) {
+
+				while (order.quantity > 0 && !bid.empty())
+				{
+					auto bestPriceLevel = bid.begin();
+
+					if (bestPriceLevel->first >= order.price) {
+						Trade trade;
+						auto &bestOffer = bestPriceLevel->second.orders.front();
+
+						if (bestOffer.quantity >= order.quantity) {
+							trade.quantityTraded = order.quantity;
+							bestOffer.quantity -= trade.quantityTraded;
+						}
+						else {
+							trade.quantityTraded = bestOffer.quantity;
+							bestOffer.quantity -= trade.quantityTraded;
+						}
+						bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
+						order.quantity -= trade.quantityTraded;
+
+						trade.askSideOrder = order.orderId;
+						trade.bidSideOrder = bestOffer.orderId;
+						trade.tradedAtPrice = bestOffer.price;
+
+						log.trades.push_back(trade);
+						if (bestOffer.quantity == 0)
+							cancel (bestOffer.orderId);
+					}
+					else {
+						break ;
+					}
+				}
+			};
 			
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
 				auto &level {bookSide[price]};
-				level.totalQuantity += order.quantity; // Nova variável total quantity. 
+				level.totalQuantity += order.quantity;
 				level.orders.push_back(order);
 				auto it = std::prev(level.orders.end());
 				return it;
 			};
 
 			if (side == Side::bid)
-				IDs[order.orderId] = addLimitAt(BidSide);
+				tradeBid(AskSide); //Trade the bid order against the ask side of the book
 			else
-				IDs[order.orderId] = addLimitAt(AskSide);
-			
-			return order.orderId;
+				tradeAsk(BidSide);
+
+			log.quantityLeftToTrade = order.quantity;
+
+			if (log.quantityLeftToTrade > 0)
+			{
+				if (side == Side::bid)
+					IDs[order.orderId] = addLimitAt(BidSide);
+				else
+					IDs[order.orderId] = addLimitAt(AskSide);
+			}
+			return log;
 		}
 
 		std::optional<Price> best_bid() const {
@@ -147,5 +242,8 @@ class OrderBook {
 		std::map<Price, OrdersList>								AskSide;
 		std::int64_t											nextId {0};
 };
+
+
+
 
 #endif
