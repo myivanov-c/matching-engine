@@ -89,30 +89,36 @@ class OrderBook {
 			Order order {.orderId = ++nextId, .price = price, .quantity = quantity, .side = side};
 			addLimitLog log {.orderId = order.orderId };
 
-			auto tradeBid = [&log, &order, this] (auto &ask)
+			auto trade = [&log, &order, side, this] (auto &bookSide)
 			{
-				while (order.quantity > 0 && !ask.empty()) {
-					auto bestPriceLevel = ask.begin();
+				while (order.quantity > 0 && !bookSide.empty()) {
+					auto bestPriceLevel = bookSide.begin();
+					bool compareBasedOnSide;
 
-					if (bestPriceLevel->first <= order.price) {
+					if (side == Side::bid)
+						compareBasedOnSide = (bestPriceLevel->first <= order.price);
+					else
+						compareBasedOnSide = (bestPriceLevel->first >= order.price);
+
+					if (compareBasedOnSide) {
 						Trade		trade;
 						auto &bestOffer = bestPriceLevel->second.orders.front();
 
-						if (bestOffer.quantity >= order.quantity) {
-							trade.quantityTraded = order.quantity;
-							bestOffer.quantity -= order.quantity;
-						}
-						else {
-							trade.quantityTraded = bestOffer.quantity;
-							bestOffer.quantity -= trade.quantityTraded;
-						}
+						trade.quantityTraded = std::min(bestOffer.quantity, order.quantity);
+						bestOffer.quantity -= trade.quantityTraded;
+
 						bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
 						order.quantity -= trade.quantityTraded;
 
-						trade.askSideOrder = bestOffer.orderId;
-						trade.bidSideOrder = order.orderId;
+						if (side == Side::bid) {
+							trade.askSideOrder = bestOffer.orderId;
+							trade.bidSideOrder = order.orderId;
+						}
+						else {
+							trade.askSideOrder = order.orderId;
+							trade.bidSideOrder = bestOffer.orderId;
+						}
 						trade.tradedAtPrice = bestOffer.price;
-
 						log.trades.push_back(trade);
 
 						if (bestOffer.quantity == 0)
@@ -123,42 +129,7 @@ class OrderBook {
 					}
 				}
 			};
-
-			auto tradeAsk = [&log, &order, this] (auto &bid) {
-
-				while (order.quantity > 0 && !bid.empty())
-				{
-					auto bestPriceLevel = bid.begin();
-
-					if (bestPriceLevel->first >= order.price) {
-						Trade trade;
-						auto &bestOffer = bestPriceLevel->second.orders.front();
-
-						if (bestOffer.quantity >= order.quantity) {
-							trade.quantityTraded = order.quantity;
-							bestOffer.quantity -= trade.quantityTraded;
-						}
-						else {
-							trade.quantityTraded = bestOffer.quantity;
-							bestOffer.quantity -= trade.quantityTraded;
-						}
-						bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
-						order.quantity -= trade.quantityTraded;
-
-						trade.askSideOrder = order.orderId;
-						trade.bidSideOrder = bestOffer.orderId;
-						trade.tradedAtPrice = bestOffer.price;
-
-						log.trades.push_back(trade);
-						if (bestOffer.quantity == 0)
-							cancel (bestOffer.orderId);
-					}
-					else {
-						break ;
-					}
-				}
-			};
-			
+					
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
 				auto &level {bookSide[price]};
@@ -169,9 +140,9 @@ class OrderBook {
 			};
 
 			if (side == Side::bid)
-				tradeBid(AskSide); //Trade the bid order against the ask side of the book
+				trade(AskSide); //Trade the bid order against the ask side of the book
 			else
-				tradeAsk(BidSide);
+				trade(BidSide);
 
 			log.quantityLeftToTrade = order.quantity;
 
