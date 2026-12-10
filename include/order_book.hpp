@@ -42,6 +42,13 @@ struct Trade {
 	OrderId		askSideOrder;
 	Quantity	quantityTraded;
 	Price		tradedAtPrice;
+
+	bool operator==(const Trade &obj) const {
+
+		return (this->bidSideOrder == obj.bidSideOrder && this->askSideOrder == obj.askSideOrder
+				&& this->quantityTraded == obj.quantityTraded && this->tradedAtPrice == obj.tradedAtPrice);
+
+	}
 };
 
 struct addLimitLog {
@@ -89,7 +96,7 @@ class OrderBook {
 			Order order {.orderId = ++nextId, .price = price, .quantity = quantity, .side = side};
 			addLimitLog log {.orderId = order.orderId };
 
-			auto trade = [&log, &order, side, this] (auto &bookSide)
+			auto tradeAgainst = [&log, &order, side, this] (auto &bookSide)
 			{
 				while (order.quantity > 0 && !bookSide.empty()) {
 					auto bestPriceLevel = bookSide.begin();
@@ -140,9 +147,9 @@ class OrderBook {
 			};
 
 			if (side == Side::bid)
-				trade(AskSide); //Trade the bid order against the ask side of the book
+				tradeAgainst(AskSide); //Trade the bid order against the ask side of the book
 			else
-				trade(BidSide);
+				tradeAgainst(BidSide);
 
 			log.quantityLeftToTrade = order.quantity;
 

@@ -504,23 +504,6 @@ TEST (OrderBook, BidTradeTestPartialMatch) {
 	EXPECT_EQ(book.total_quantity_at(Side::bid, 103), 1);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 TEST (OrderBook, AskTradeTestNoBidSideLeft) {
 
 	OrderBook book;
@@ -612,4 +595,79 @@ TEST (OrderBook, AskTradeTestPartialMatch) {
 	EXPECT_TRUE(book.order_count_at(Side::bid, 102).has_value());
 
 	EXPECT_FALSE(book.best_ask().has_value());
+}
+
+
+
+TEST (OrderBook, limitLogTestBidSide) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::ask, 100, 25);
+	auto id2 = book.add_limit(Side::ask, 102, 413);
+	auto id3 = book.add_limit(Side::ask, 105, 655);
+
+	
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::bid, 106, 2000);
+
+	ASSERT_TRUE(id4.has_value());
+
+	std::vector trades = id4->trades;
+
+	Trade Expectedtrade1 {.bidSideOrder = id4->orderId, .askSideOrder = id1->orderId, .quantityTraded = 25, .tradedAtPrice = 100};
+	Trade Expectedtrade2 {.bidSideOrder = id4->orderId, .askSideOrder = id2->orderId, .quantityTraded = 413, .tradedAtPrice = 102};
+	Trade Expectedtrade3 {.bidSideOrder = id4->orderId, .askSideOrder = id3->orderId, .quantityTraded = 655, .tradedAtPrice = 105};
+
+
+	ASSERT_FALSE(id4->trades.empty());
+
+	EXPECT_TRUE(id4->trades[0] == Expectedtrade1);
+	EXPECT_TRUE(id4->trades[1] == Expectedtrade2);
+	EXPECT_TRUE(id4->trades[2] == Expectedtrade3);
+
+	EXPECT_EQ(book.total_quantity_at(Side::bid, 106), 907);
+	EXPECT_EQ(id4->quantityLeftToTrade, 907);
+
+	EXPECT_FALSE(book.best_ask().has_value());
+}
+
+
+TEST (OrderBook, limitLogTestBidSideAskSide) {
+
+	OrderBook book;
+
+	auto id1 = book.add_limit(Side::bid, 100, 25);
+	auto id2 = book.add_limit(Side::bid, 102, 413);
+	auto id3 = book.add_limit(Side::bid, 105, 655);
+
+	
+	ASSERT_TRUE(id1.has_value());
+	ASSERT_TRUE(id2.has_value());
+	ASSERT_TRUE(id3.has_value());
+
+	auto id4 = book.add_limit(Side::ask, 99, 2000);
+
+	ASSERT_TRUE(id4.has_value());
+
+	std::vector trades = id4->trades;
+
+	Trade Expectedtrade1 {.bidSideOrder = id3->orderId, .askSideOrder = id4->orderId, .quantityTraded = 655, .tradedAtPrice = 105};
+	Trade Expectedtrade2 {.bidSideOrder = id2->orderId, .askSideOrder = id4->orderId, .quantityTraded = 413, .tradedAtPrice = 102};
+	Trade Expectedtrade3 {.bidSideOrder = id1->orderId, .askSideOrder = id4->orderId, .quantityTraded = 25, .tradedAtPrice = 100};
+
+
+	ASSERT_FALSE(id4->trades.empty());
+
+	EXPECT_TRUE(id4->trades[0] == Expectedtrade1);
+	EXPECT_TRUE(id4->trades[1] == Expectedtrade2);
+	EXPECT_TRUE(id4->trades[2] == Expectedtrade3);
+
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 99), 907);
+	EXPECT_EQ(id4->quantityLeftToTrade, 907);
+
+	EXPECT_FALSE(book.best_bid().has_value());
 }
