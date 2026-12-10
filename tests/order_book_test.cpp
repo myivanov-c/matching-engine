@@ -616,8 +616,6 @@ TEST (OrderBook, limitLogTestBidSide) {
 
 	ASSERT_TRUE(id4.has_value());
 
-	std::vector trades = id4->trades;
-
 	Trade Expectedtrade1 {.bidSideOrder = id4->orderId, .askSideOrder = id1->orderId, .quantityTraded = 25, .tradedAtPrice = 100};
 	Trade Expectedtrade2 {.bidSideOrder = id4->orderId, .askSideOrder = id2->orderId, .quantityTraded = 413, .tradedAtPrice = 102};
 	Trade Expectedtrade3 {.bidSideOrder = id4->orderId, .askSideOrder = id3->orderId, .quantityTraded = 655, .tradedAtPrice = 105};
@@ -652,8 +650,6 @@ TEST (OrderBook, limitLogTestBidSideAskSide) {
 	auto id4 = book.add_limit(Side::ask, 99, 2000);
 
 	ASSERT_TRUE(id4.has_value());
-
-	std::vector trades = id4->trades;
 
 	Trade Expectedtrade1 {.bidSideOrder = id3->orderId, .askSideOrder = id4->orderId, .quantityTraded = 655, .tradedAtPrice = 105};
 	Trade Expectedtrade2 {.bidSideOrder = id2->orderId, .askSideOrder = id4->orderId, .quantityTraded = 413, .tradedAtPrice = 102};

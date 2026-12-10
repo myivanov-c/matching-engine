@@ -44,10 +44,8 @@ struct Trade {
 	Price		tradedAtPrice;
 
 	bool operator==(const Trade &obj) const {
-
 		return (this->bidSideOrder == obj.bidSideOrder && this->askSideOrder == obj.askSideOrder
 				&& this->quantityTraded == obj.quantityTraded && this->tradedAtPrice == obj.tradedAtPrice);
-
 	}
 };
 
@@ -61,15 +59,12 @@ struct addLimitLog {
 class OrderBook {
 	public:
 		bool	cancel(const OrderId id) {
-
 			auto IDit { IDs.find(id) };
-
 			if (IDit == IDs.end())
 				return false;
 
 			auto deleteFromSide = [IDit] (auto &bookSide) {
 				auto atPriceLevel { bookSide.find(IDit->second->price) }; 
-
 				assert(atPriceLevel != bookSide.end()); // Usamos assert aqui porque esta condição, lógicamente nunca será falsa. Se for, por algum motivo, o programa para e printa um erro.
 
 				atPriceLevel->second.totalQuantity -= IDit->second->quantity; 
@@ -79,11 +74,7 @@ class OrderBook {
 					bookSide.erase(atPriceLevel); // erase key : value
 			};
 
-			if (IDit->second->side == Side::bid)
-				deleteFromSide(BidSide);
-			else
-				deleteFromSide(AskSide);
-			
+			(IDit->second->side == Side::bid) ? deleteFromSide(BidSide) : deleteFromSide(AskSide);
 			IDs.erase(id);
 			return true;
 		};
@@ -95,47 +86,6 @@ class OrderBook {
 
 			Order order {.orderId = ++nextId, .price = price, .quantity = quantity, .side = side};
 			addLimitLog log {.orderId = order.orderId };
-
-			auto tradeAgainst = [&log, &order, side, this] (auto &bookSide)
-			{
-				while (order.quantity > 0 && !bookSide.empty()) {
-					auto bestPriceLevel = bookSide.begin();
-					bool compareBasedOnSide;
-
-					if (side == Side::bid)
-						compareBasedOnSide = (bestPriceLevel->first <= order.price);
-					else
-						compareBasedOnSide = (bestPriceLevel->first >= order.price);
-
-					if (compareBasedOnSide) {
-						Trade		trade;
-						auto &bestOffer = bestPriceLevel->second.orders.front();
-
-						trade.quantityTraded = std::min(bestOffer.quantity, order.quantity);
-						bestOffer.quantity -= trade.quantityTraded;
-
-						bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
-						order.quantity -= trade.quantityTraded;
-
-						if (side == Side::bid) {
-							trade.askSideOrder = bestOffer.orderId;
-							trade.bidSideOrder = order.orderId;
-						}
-						else {
-							trade.askSideOrder = order.orderId;
-							trade.bidSideOrder = bestOffer.orderId;
-						}
-						trade.tradedAtPrice = bestOffer.price;
-						log.trades.push_back(trade);
-
-						if (bestOffer.quantity == 0)
-							cancel(bestOffer.orderId);   // talvez ver uma versão específica para remover ordens do ID. 
-					}
-					else {
-						break ;
-					}
-				}
-			};
 					
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
@@ -147,19 +97,15 @@ class OrderBook {
 			};
 
 			if (side == Side::bid)
-				tradeAgainst(AskSide); //Trade the bid order against the ask side of the book
+				tradeAgainst(log, order, side, AskSide); //Trade the bid order against the ask side of the book
 			else
-				tradeAgainst(BidSide);
+				tradeAgainst(log, order, side, BidSide);
 
 			log.quantityLeftToTrade = order.quantity;
 
 			if (log.quantityLeftToTrade > 0)
-			{
-				if (side == Side::bid)
-					IDs[order.orderId] = addLimitAt(BidSide);
-				else
-					IDs[order.orderId] = addLimitAt(AskSide);
-			}
+				IDs[order.orderId] = ((side == Side::bid) ? addLimitAt(BidSide) : addLimitAt(AskSide));
+				
 			return log;
 		}
 
@@ -183,35 +129,26 @@ class OrderBook {
 
 			auto countAtSide = [price] (auto &bookSide) -> std::optional<std::size_t> {
 
-				auto it = bookSide.find(price);
+				auto it {bookSide.find(price)};
 				if (it == bookSide.end())
 					return std::nullopt;
 
 				return it->second.orders.size();
 			};
-
-			if (side == Side::bid)
-				return countAtSide(BidSide);
-			else
-				return countAtSide(AskSide);
+			return ((side == Side::bid) ? countAtSide(BidSide) : countAtSide(AskSide));
 		}
 
 		std::optional<Quantity>	total_quantity_at(Side side, Price price) const {
 
 			auto totalQuantityAtSide = [price] (auto &bookSide) -> std::optional<Quantity> {
 
-				auto it = bookSide.find(price);
+				auto it {bookSide.find(price)};
 				if (it == bookSide.end())
 					return std::nullopt;
 
 				return it->second.totalQuantity;
 			};
-
-			if (side == Side::bid)
-				return totalQuantityAtSide(BidSide);
-			else
-				return totalQuantityAtSide(AskSide);
-
+			return ((side == Side::bid) ? totalQuantityAtSide(BidSide) : totalQuantityAtSide(AskSide));
 		}
 	
 	private:
@@ -219,6 +156,58 @@ class OrderBook {
 		std::map<Price, OrdersList, CompareDescending>			BidSide;
 		std::map<Price, OrdersList>								AskSide;
 		std::int64_t											nextId {0};
+
+
+		template <typename BookSide>
+		void tradeAgainst(addLimitLog &log, Order &order, Side side, BookSide &bookSide)
+		{
+			while (order.quantity > 0 && !bookSide.empty()) {
+				auto bestPriceLevel = bookSide.begin();
+				bool compareBasedOnSide {(side == Side::bid) ? (bestPriceLevel->first <= order.price) : (bestPriceLevel->first >= order.price)};
+
+				if (compareBasedOnSide) {
+					Trade		trade;
+					auto &bestOffer = bestPriceLevel->second.orders.front();
+
+					trade.quantityTraded = std::min(bestOffer.quantity, order.quantity);
+					bestOffer.quantity -= trade.quantityTraded;
+
+					bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
+					order.quantity -= trade.quantityTraded;
+
+					if (side == Side::bid) {
+						trade.askSideOrder = bestOffer.orderId;
+						trade.bidSideOrder = order.orderId;
+					}
+					else {
+						trade.askSideOrder = order.orderId;
+						trade.bidSideOrder = bestOffer.orderId;
+					}
+					trade.tradedAtPrice = bestOffer.price;
+					log.trades.push_back(trade);
+
+					if (bestOffer.quantity == 0) {
+						cancelOrderAfterTrade(bookSide, bestOffer.orderId, bestPriceLevel);
+					}
+				}
+				else {
+					break ;
+				}
+			}
+		}
+
+		template<typename BookSide>
+		void	cancelOrderAfterTrade(BookSide &bookSide, OrderId bestOfferId, const BookSide::iterator &level) {
+			
+			auto &orderList = level->second.orders;
+
+			orderList.erase(orderList.begin());
+
+			if (orderList.empty())
+				bookSide.erase(level);
+
+			IDs.erase(bestOfferId);
+		};
 };
 
 
