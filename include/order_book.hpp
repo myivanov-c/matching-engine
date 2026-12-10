@@ -67,7 +67,7 @@ class OrderBook {
 				auto atPriceLevel { bookSide.find(IDit->second->price) }; 
 				assert(atPriceLevel != bookSide.end()); // Usamos assert aqui porque esta condição, lógicamente nunca será falsa. Se for, por algum motivo, o programa para e printa um erro.
 
-				atPriceLevel->second.totalQuantity -= IDit->second->quantity; 
+				atPriceLevel->second.totalQuantity -= IDit->second->quantity;
 				atPriceLevel->second.orders.erase(IDit->second);
 
 				if (atPriceLevel->second.orders.empty())
@@ -77,7 +77,7 @@ class OrderBook {
 			(IDit->second->side == Side::bid) ? deleteFromSide(BidSide) : deleteFromSide(AskSide);
 			IDs.erase(id);
 			return true;
-		};
+		}
 
 		std::optional<addLimitLog>	add_limit(Side side, Price price, Quantity quantity) {
 
@@ -105,7 +105,10 @@ class OrderBook {
 
 			if (log.quantityLeftToTrade > 0)
 				IDs[order.orderId] = ((side == Side::bid) ? addLimitAt(BidSide) : addLimitAt(AskSide));
-				
+
+			if (best_ask().has_value() && best_bid().has_value())
+				assert(best_bid() < best_ask());
+			
 			return log;
 		}
 
@@ -155,8 +158,7 @@ class OrderBook {
 		std::unordered_map<OrderId, std::list<Order>::iterator>	IDs;
 		std::map<Price, OrdersList, CompareDescending>			BidSide;
 		std::map<Price, OrdersList>								AskSide;
-		std::int64_t											nextId {0};
-
+		OrderId													nextId {0};
 
 		template <typename BookSide>
 		void tradeAgainst(addLimitLog &log, Order &order, Side side, BookSide &bookSide)
@@ -187,7 +189,7 @@ class OrderBook {
 					log.trades.push_back(trade);
 
 					if (bestOffer.quantity == 0) {
-						cancelOrderAfterTrade(bookSide, bestOffer.orderId, bestPriceLevel);
+						remove_front_order(bookSide, bestOffer.orderId, bestPriceLevel);
 					}
 				}
 				else {
@@ -197,7 +199,7 @@ class OrderBook {
 		}
 
 		template<typename BookSide>
-		void	cancelOrderAfterTrade(BookSide &bookSide, OrderId bestOfferId, const BookSide::iterator &level) {
+		void	remove_front_order(BookSide &bookSide, OrderId bestOfferId, const BookSide::iterator &level) {
 			
 			auto &orderList = level->second.orders;
 			orderList.erase(orderList.begin());
@@ -206,7 +208,7 @@ class OrderBook {
 				bookSide.erase(level);
 
 			IDs.erase(bestOfferId);
-		};
+		}
 };
 
 

@@ -29,7 +29,6 @@ TEST(OrderBook, CancelOrder) {
 }
 
 
-
 TEST(OrderBook, TwoDifferentBidOrdersAndCancel) {
 	OrderBook book;
 
@@ -684,17 +683,39 @@ TEST (OrderBook, TradeOrderTest) {
 
 	auto id3 = book.add_limit(Side::bid, 135, 8);
 
-	Trade ExpectedTrade {.bidSideOrder = id3->orderId, .askSideOrder = id1->orderId, .quantityTraded = 8, .tradedAtPrice = 135};
+	ASSERT_TRUE(id3.has_value());
+
+	Trade ExpectedTrade1 {.bidSideOrder = id3->orderId, .askSideOrder = id1->orderId, .quantityTraded = 8, .tradedAtPrice = 135};
 
 	ASSERT_FALSE(id3->trades.empty());
 	ASSERT_EQ(id3->trades.size(), 1u);
 
-	EXPECT_TRUE(id3->trades[0] == ExpectedTrade);
+	EXPECT_TRUE(id3->trades[0] == ExpectedTrade1);
+
+	EXPECT_EQ(book.order_count_at(Side::ask, 135), 2);
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 135), 14);
+
+	auto id4 = book.add_limit(Side::bid, 135, 6);
+
+	ASSERT_TRUE(id4.has_value());
+
+	Trade ExpectedTrade2 {.bidSideOrder = id4->orderId, .askSideOrder = id1->orderId, .quantityTraded = 4, .tradedAtPrice = 135};
+	Trade ExpectedTrade3 {.bidSideOrder = id4->orderId, .askSideOrder = id2->orderId, .quantityTraded = 2, .tradedAtPrice = 135};
+
+	ASSERT_FALSE(id4->trades.empty());
+	ASSERT_EQ(id4->trades.size(), 2u);
+
+
+	EXPECT_TRUE(id4->trades[0] == ExpectedTrade2);
+	EXPECT_TRUE(id4->trades[1] == ExpectedTrade3);
+
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 135), 8);
+
 }
 
 
 
-TEST (OrderBook, TradeOrderTestConsumesOneOrder) {
+TEST (OrderBook, PartiallyFillsRestingOrder) {
 
 	OrderBook book;
 
@@ -705,6 +726,8 @@ TEST (OrderBook, TradeOrderTestConsumesOneOrder) {
 	ASSERT_TRUE(id2.has_value());
 
 	auto id3 = book.add_limit(Side::bid, 105, 40);
+
+	ASSERT_TRUE(id3.has_value());
 
 	Trade ExpectedTrade1 {.bidSideOrder = id3->orderId, .askSideOrder = id1->orderId, .quantityTraded = 30, .tradedAtPrice = 101};
 	Trade ExpectedTrade2 {.bidSideOrder = id3->orderId, .askSideOrder = id2->orderId, .quantityTraded = 10, .tradedAtPrice = 101};
@@ -719,12 +742,11 @@ TEST (OrderBook, TradeOrderTestConsumesOneOrder) {
 	EXPECT_EQ(book.total_quantity_at(Side::ask, 101), 10);
 	EXPECT_EQ(book.order_count_at(Side::ask, 101), 1);
 	EXPECT_FALSE(book.best_bid().has_value());
+
 }
 
 
-
-
-TEST (OrderBook, TradeOrderTestConsumesOneOrderAndCancel) {
+TEST (OrderBook, PartiallyFillsRestingOrderAndCancel) {
 
 	OrderBook book;
 
@@ -735,6 +757,8 @@ TEST (OrderBook, TradeOrderTestConsumesOneOrderAndCancel) {
 	ASSERT_TRUE(id2.has_value());
 
 	auto id3 = book.add_limit(Side::bid, 105, 40);
+
+	ASSERT_TRUE(id3.has_value());
 
 	Trade ExpectedTrade1 {.bidSideOrder = id3->orderId, .askSideOrder = id1->orderId, .quantityTraded = 30, .tradedAtPrice = 101};
 	Trade ExpectedTrade2 {.bidSideOrder = id3->orderId, .askSideOrder = id2->orderId, .quantityTraded = 10, .tradedAtPrice = 101};
@@ -757,4 +781,12 @@ TEST (OrderBook, TradeOrderTestConsumesOneOrderAndCancel) {
 
 	EXPECT_EQ(book.total_quantity_at(Side::ask, 101), std::nullopt);
 	EXPECT_EQ(book.total_quantity_at(Side::bid, 105), std::nullopt);
+
+	auto id4 = book.add_limit(Side::ask, 101, 50);
+
+	ASSERT_TRUE(id4.has_value());
+
+	EXPECT_EQ(book.total_quantity_at(Side::ask, 101), 50);
+
+
 }
