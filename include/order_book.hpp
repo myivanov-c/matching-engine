@@ -200,7 +200,6 @@ class OrderBook {
 		void	cancelOrderAfterTrade(BookSide &bookSide, OrderId bestOfferId, const BookSide::iterator &level) {
 			
 			auto &orderList = level->second.orders;
-
 			orderList.erase(orderList.begin());
 
 			if (orderList.empty())
@@ -209,8 +208,6 @@ class OrderBook {
 			IDs.erase(bestOfferId);
 		};
 };
-
-
 
 
 #endif
