@@ -50,7 +50,6 @@ struct Trade {
 };
 
 struct addLimitLog {
-
 	OrderId				orderId;
 	Quantity			quantityLeftToTrade;
 	std::vector<Trade>	trades; // Como não é preciso meter trades nos seus lugares "corretos". Usamos vector em vez de list.
@@ -76,6 +75,7 @@ class OrderBook {
 
 			(IDit->second->side == Side::bid) ? deleteFromSide(BidSide) : deleteFromSide(AskSide);
 			IDs.erase(id);
+			std::cout << "CANCELED!\n";
 			return true;
 		}
 
@@ -191,6 +191,8 @@ class OrderBook {
 					if (bestOffer.quantity == 0) {
 						remove_front_order(bookSide, bestOffer.orderId, bestPriceLevel);
 					}
+
+					std::cout << "TRADED!\n";
 				}
 				else {
 					break ;
@@ -210,6 +212,5 @@ class OrderBook {
 			IDs.erase(bestOfferId);
 		}
 };
-
 
 #endif
