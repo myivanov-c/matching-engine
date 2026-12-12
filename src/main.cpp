@@ -201,7 +201,7 @@ int	main() {
 			if (realCancelResult)
 				++cancelTrueCounter;
 			else
-				--cancelFalseCounter;
+				++cancelFalseCounter;
 
 			if (realCancelResult != modelCancelResult)
 			{
