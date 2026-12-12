@@ -25,6 +25,14 @@ struct Order {
 	Price		price;
 	Quantity	quantity;
 	Side		side;
+
+	Order&	operator=(const Order &obj) = default;
+
+	bool operator==(const Order &obj) const {
+		return (this->orderId == obj.orderId && this->price == obj.price
+				&& this->quantity == obj.quantity && this->side == obj.side);
+	}
+
 };
 
 struct OrdersList {
@@ -75,7 +83,6 @@ class OrderBook {
 
 			(IDit->second->side == Side::bid) ? deleteFromSide(BidSide) : deleteFromSide(AskSide);
 			IDs.erase(id);
-			std::cout << "CANCELED!\n";
 			return true;
 		}
 
@@ -191,8 +198,6 @@ class OrderBook {
 					if (bestOffer.quantity == 0) {
 						remove_front_order(bookSide, bestOffer.orderId, bestPriceLevel);
 					}
-
-					std::cout << "TRADED!\n";
 				}
 				else {
 					break ;
