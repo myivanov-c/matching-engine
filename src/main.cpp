@@ -176,6 +176,9 @@ int	main() {
 
 	std::vector<Order> OrderBookModel;
 
+	int	cancelTrueCounter{0};
+	int	cancelFalseCounter{0};
+
 	for (int i{0}; i < loopCounter; ++i) {
 
 		Side		side {generateRandomSide()};
@@ -195,6 +198,11 @@ int	main() {
 			bool realCancelResult = book.cancel(randomId);
 			bool modelCancelResult = cancelFromBookModel(OrderBookModel, randomId);
 
+			if (realCancelResult)
+				++cancelTrueCounter;
+			else
+				--cancelFalseCounter;
+
 			if (realCancelResult != modelCancelResult)
 			{
 				std::cout << "ERROR: cancel results differ\n";
@@ -202,6 +210,8 @@ int	main() {
 			}
 		}
 	}
+	std::cout << "CancelTrueCounter: " << cancelTrueCounter << std::endl;
+	std::cout << "CancelFalseCounter: " << cancelFalseCounter << std::endl;
 	std::cout << "ALL MATCH\n";
 
 	return 0;
