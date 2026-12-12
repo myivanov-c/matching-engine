@@ -145,14 +145,13 @@ int	main() {
 	OrderBook book;
 	int loopCounter = 10000;
 
-	unsigned int seed {42};
+	unsigned int seed {1};
 	std::mt19937 gen(seed);
 
 	std::uniform_int_distribution<int> randomSide(1, 2);
     std::uniform_int_distribution<int> randomPrice(95, 105);
     std::uniform_int_distribution<int> randomQuantity(1, 20);
     std::uniform_int_distribution<int> randomCancel(1, 10);
-	std::uniform_int_distribution<int> randomId(1, loopCounter);
 
 	auto generateRandomSide = [&] () -> Side {
 		return ((randomSide(gen) == 1) ? Side::bid : Side::ask);
@@ -170,10 +169,6 @@ int	main() {
 		return randomCancel(gen) == 8;
 	};
 
-	auto generateRandomID = [&] () {
-		return randomId(gen);
-	};
-
 	std::vector<Order> OrderBookModel;
 
 	int	cancelTrueCounter{0};
@@ -181,10 +176,12 @@ int	main() {
 
 	for (int i{0}; i < loopCounter; ++i) {
 
+		std::uniform_int_distribution<int> randomId(1, i + 1);
+		OrderId idToCancel = randomId(gen);
+
 		Side		side {generateRandomSide()};
 		Price		price {generateRandomPrice()};
 		Quantity	quantity {generateRandomQuantity()};
-		OrderId		randomId {generateRandomID()};
 
 		Order order {.orderId = i+1, .price = price, .quantity = quantity, .side = side};
 
@@ -195,8 +192,8 @@ int	main() {
 			break;
 
 		if (needCancel()) {
-			bool realCancelResult = book.cancel(randomId);
-			bool modelCancelResult = cancelFromBookModel(OrderBookModel, randomId);
+			bool realCancelResult = book.cancel(idToCancel);
+			bool modelCancelResult = cancelFromBookModel(OrderBookModel, idToCancel);
 
 			if (realCancelResult)
 				++cancelTrueCounter;
