@@ -9,6 +9,7 @@
 # include <cassert>
 # include <iterator>
 # include <vector>
+# include <cstdint>
 
 using OrderId = std::int64_t;
 using Price = std::int64_t;
