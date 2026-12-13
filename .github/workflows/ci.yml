@@ -13,7 +13,7 @@ jobs:
         compiler: [g++, clang++]
         sanitize: ["ON", "OFF"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Configure
         run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{matrix.compiler}} -DENABLE_SANITIZERS=${{ matrix.sanitize }}
       - name: Build
