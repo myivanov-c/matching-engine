@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
 project (matching_engine LANGUAGES CXX)
 
+option(ENABLE_SANITIZERS "Build tests with ASan and UBSan" OFF)
+
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (CMAKE_CXX_EXTENSIONS OFF)
@@ -18,8 +20,12 @@ enable_testing()
 add_executable(order_book_tests tests/order_book_test.cpp tests/fuzz_test.cpp)
 target_include_directories(order_book_tests PRIVATE include)
 target_compile_options(order_book_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
-target_compile_options(order_book_tests PRIVATE -fsanitize=address,undefined -g)
-target_link_options(order_book_tests PRIVATE -fsanitize=address,undefined)
+
+if(ENABLE_SANITIZERS)
+  target_compile_options(order_book_tests PRIVATE -fsanitize=address,undefined -g)
+  target_link_options(order_book_tests PRIVATE -fsanitize=address,undefined)
+endif()
+
 target_link_libraries(order_book_tests PRIVATE GTest::gtest_main)
 
 include (GoogleTest)

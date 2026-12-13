@@ -7,10 +7,15 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
+        sanitize: ["ON", "OFF"]
     steps:
       - uses: actions/checkout@v4
       - name: Configure
-        run: cmake -S . -B build
+        run: cmake -S . -B build -DCMAKE_CXX_COMPILER=${{matrix.compiler}} -DENABLE_SANITIZERS=${{ matrix.sanitize }}
       - name: Build
         run: cmake --build build
       - name: Test
