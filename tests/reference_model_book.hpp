@@ -3,7 +3,6 @@
 
 #include "../include/order_book.hpp"
 #include <random>
-#include <print>
 
 class	ModelBook {
 	public:
