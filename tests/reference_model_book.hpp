@@ -75,7 +75,7 @@ class	ModelBook {
 				tradesPerformed.push_back(trade);
 
 				if (bestMatchingOrder.quantity <= 0)
-					OrderBookModel.erase(find(OrderBookModel.begin(), OrderBookModel.end(), bestMatchingOrder));
+					OrderBookModel.erase(OrderBookModel.begin() + bestMatchingOrderIndex);
 
 				if (latestOrder.quantity <= 0)
 					break;

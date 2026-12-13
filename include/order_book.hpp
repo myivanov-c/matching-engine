@@ -10,6 +10,7 @@
 # include <iterator>
 # include <vector>
 # include <cstdint>
+# include <algorithm>
 
 using OrderId = std::int64_t;
 using Price = std::int64_t;
