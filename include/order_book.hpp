@@ -91,7 +91,8 @@ class OrderBook {
 				return std::nullopt;
 
 			Order order {.orderId = ++nextId, .price = price, .quantity = quantity, .side = side};
-			addLimitLog log {.orderId = order.orderId };
+			addLimitLog log;
+			log.orderId = order.orderId;
 					
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
