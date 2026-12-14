@@ -129,13 +129,44 @@ Cancel finds the order in O(1) through the ID index, but must still locate its p
 
 Every version is tagged in git (`v1.0`, `v1.1`, ...), so each number below can be reproduced from the exact code that produced it. Design notes for each change (the problem and the measurement that showed it, what changed, the result) are added under `docs/` as the project evolves.
 
-Benchmarks are not in yet. The table will be filled in with measured numbers only.
+### Baseline (v1.0)
 
-| Version | Change | `add_limit` (ops/s) | `cancel` (ops/s) |
-|---|---|---|---|
-| v1.0 | Baseline: `std::map` + `std::list` + `std::unordered_map` | TBD | TBD |
+Time per benchmark iteration, median of 5 repetitions (lower is better). Each iteration is a pair of operations that leaves the book in the same state it started in, so the measurement stays stable.
 
-Measurement setup: TBD (CPU, OS, compiler and flags; Release build, no sanitizers).
+| Benchmark | What one iteration does | v1.0 |
+|---|---|---|
+| `addAndCancel` | Add a resting bid, then cancel it (empty book) | 55 ns |
+| `matchAndConsumeFully` | Add a resting ask, then a bid that fully matches it (empty book) | 73 ns |
+
+Cost of adding a new price level as the book gets deeper (`addToPopulatedBookAndCancel`). The ask side is pre-filled with L levels, one order each, spaced 7 ticks apart. Each iteration adds an ask at a price that falls between two existing levels, then cancels it. The prices are shuffled once before the timed loop (fixed seed), so successive searches land in different parts of the tree.
+
+| Levels (L) | 10 | 100 | 1,000 | 10,000 | 100,000 |
+|---|---|---|---|---|---|
+| v1.0 | 66 ns | 92 ns | 150 ns | 213 ns | 268 ns |
+
+From 10 to 100,000 levels the cost grows about 4x. This is consistent with a larger tree (more comparisons) and with nodes scattered across the heap (more cache misses). Neither explanation has been measured with a profiler yet.
+
+### Measurement setup
+
+- Machine: Apple M1, macOS
+- Compiler: Apple clang 21.0.0 (clang-2100.4.1.1), C++20
+- Build: Release, no sanitizers, Google Benchmark 1.9.1
+- Run: `--benchmark_repetitions=5 --benchmark_report_aggregates_only=true`, coefficient of variation below 1.5% on every number above
+- Conditions: run from a terminal with no other applications open
+
+Reproduce:
+
+```bash
+cmake -S . -B build-bench -DCMAKE_BUILD_TYPE=Release -DBUILD_BENCHMARKS=ON
+cmake --build build-bench
+./build-bench/order_book_bench --benchmark_repetitions=5 --benchmark_report_aggregates_only=true
+```
+
+Caveats:
+
+- Absolute numbers depend on the machine's state. With an editor open in the background, the same binary was measured up to 1.5x slower on the small cases (`addAndCancel` 81 ns instead of 55 ns), and the slowdown was not uniform across benchmarks. Only compare numbers from the same run, under the same conditions.
+- Benchmarks run on CI are not used, since shared runners are too noisy.
+- Each benchmark measures a pair of operations, so no number above is the cost of a single `add_limit` or a single `cancel`.
 
 ## Limitations and roadmap
 
@@ -147,7 +178,7 @@ Current limitations:
 
 Planned (each step is measured and documented as a new version):
 
-- Benchmarks (throughput and latency per operation)
+- Profiling the baseline to find where the time goes (allocation, tree search, cache misses)
 - Optimizations driven by profiling, validated against the reference model
 - A TCP gateway with a binary protocol
 - A network thread and a matching thread connected by a lock-free queue
