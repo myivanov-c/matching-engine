@@ -62,6 +62,61 @@ struct addLimitLog {
 	std::vector<Trade>	trades; // Como não é preciso meter trades nos seus lugares "corretos". Usamos vector em vez de list.
 };
 
+
+
+struct PriceAndOrders {
+	Price 		price;
+	OrdersList	orders;
+};
+
+template<Side side>
+class BookSide {
+	public:
+		PriceAndOrders*	createLevel(Price price) {
+			auto foundPriceIT = findLevelInBookSide(price);
+
+			if (foundPriceIT != book_side.end() && foundPriceIT->price == price)
+				return &(*foundPriceIT);
+
+			auto inserted = book_side.emplace(foundPriceIT, PriceAndOrders {price, {}});
+			return &(*inserted);
+		};
+
+		OrdersList*		getBestLevel() {			
+			return (book_side.empty() ? nullptr : &book_side.back().orders);
+		};
+
+
+		bool			removeBestLevel() {
+			return (book_side.empty() ? false : (book_side.pop_back(), true));
+		};
+
+		bool			removeLevelAt(Price price) {
+			auto foundPriceIT = findLevelInBookSide(price);
+
+			if (foundPriceIT != book_side.end() && foundPriceIT->price == price) {
+				book_side.erase(foundPriceIT);
+				return true;
+			}
+			return false;
+		};
+
+	private:
+		std::vector<PriceAndOrders>		book_side;
+
+		std::vector<PriceAndOrders>::iterator	findLevelInBookSide(Price price) {
+
+			std::vector<PriceAndOrders>::iterator priceIt;
+
+			if constexpr (side == Side::ask)
+				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price > price;});
+			else
+				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price < price;});
+
+			return priceIt;
+		};
+};
+
 class OrderBook {
 	public:
 		bool	cancel(const OrderId id) {
@@ -99,8 +154,8 @@ class OrderBook {
 				auto &level {bookSide[price]};
 				level.totalQuantity += order.quantity;
 				level.orders.push_back(order);
-				auto it = std::prev(level.orders.end());
-				return it;
+				//auto it = std::prev(level.orders.end());
+				return std::prev(level.orders.end());
 			};
 
 			if (side == Side::bid)
