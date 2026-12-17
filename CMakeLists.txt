@@ -31,7 +31,7 @@ endif()
 
 
 enable_testing()
-add_executable(order_book_tests tests/order_book_test.cpp tests/fuzz_test.cpp)
+add_executable(order_book_tests tests/order_book_test.cpp tests/fuzz_test.cpp tests/book_side_test.cpp)
 target_include_directories(order_book_tests PRIVATE include)
 target_compile_options(order_book_tests PRIVATE -Wall -Wextra -Werror -Wpedantic)
 

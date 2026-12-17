@@ -82,8 +82,8 @@ class BookSide {
 			return &(*inserted);
 		};
 
-		OrdersList*		getBestLevel() {			
-			return (book_side.empty() ? nullptr : &book_side.back().orders);
+		PriceAndOrders*		getBestLevel() {			
+			return (book_side.empty() ? nullptr : &book_side.back());
 		};
 
 
@@ -105,9 +105,7 @@ class BookSide {
 		std::vector<PriceAndOrders>		book_side;
 
 		std::vector<PriceAndOrders>::iterator	findLevelInBookSide(Price price) {
-
 			std::vector<PriceAndOrders>::iterator priceIt;
-
 			if constexpr (side == Side::ask)
 				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price > price;});
 			else

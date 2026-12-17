@@ -2,3 +2,4 @@
 build/
 build-bench/
 build-prof/
+build-asan/
