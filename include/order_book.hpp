@@ -11,6 +11,7 @@
 # include <vector>
 # include <cstdint>
 # include <algorithm>
+# include <unordered_map>
 
 using OrderId = std::int64_t;
 using Price = std::int64_t;
@@ -86,6 +87,27 @@ class BookSide {
 			return (book_side.empty() ? nullptr : &book_side.back());
 		};
 
+		const PriceAndOrders* getBestLevel() const {
+			return book_side.empty() ? nullptr : &book_side.back();
+		}
+
+		PriceAndOrders*		getLevelAt(Price price) {
+			auto foundPriceIT = findLevelInBookSide(price);
+
+			if (book_side.empty() || foundPriceIT == book_side.end() || foundPriceIT->price != price)
+				return nullptr;
+
+			return &(*foundPriceIT);
+		}
+
+		const PriceAndOrders*		getLevelAt(Price price) const {
+			auto foundPriceIT = findLevelInBookSide(price);
+
+			if (book_side.empty() || foundPriceIT == book_side.end() || foundPriceIT->price != price)
+				return nullptr;
+
+			return &(*foundPriceIT);
+		}
 
 		bool			removeBestLevel() {
 			return (book_side.empty() ? false : (book_side.pop_back(), true));
@@ -101,11 +123,25 @@ class BookSide {
 			return false;
 		};
 
+		bool empty() const {
+    		return book_side.empty();
+		}
+
 	private:
 		std::vector<PriceAndOrders>		book_side;
 
 		std::vector<PriceAndOrders>::iterator	findLevelInBookSide(Price price) {
 			std::vector<PriceAndOrders>::iterator priceIt;
+			if constexpr (side == Side::ask)
+				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price > price;});
+			else
+				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price < price;});
+
+			return priceIt;
+		};
+
+		std::vector<PriceAndOrders>::const_iterator	findLevelInBookSide(Price price) const {
+			std::vector<PriceAndOrders>::const_iterator priceIt;
 			if constexpr (side == Side::ask)
 				priceIt = std::lower_bound(book_side.begin(), book_side.end(), price, [](const PriceAndOrders& levels, Price price){return levels.price > price;});
 			else
@@ -123,14 +159,14 @@ class OrderBook {
 				return false;
 
 			auto deleteFromSide = [IDit] (auto &bookSide) {
-				auto atPriceLevel { bookSide.find(IDit->second->price) }; 
-				assert(atPriceLevel != bookSide.end()); // Usamos assert aqui porque esta condição, lógicamente nunca será falsa. Se for, por algum motivo, o programa para e printa um erro.
+				auto atPriceLevel { bookSide.getLevelAt(IDit->second->price) }; 
+				assert(atPriceLevel != nullptr); // Usamos assert aqui porque esta condição, lógicamente nunca será falsa. Se for, por algum motivo, o programa para e printa um erro.
 
-				atPriceLevel->second.totalQuantity -= IDit->second->quantity;
-				atPriceLevel->second.orders.erase(IDit->second);
+				atPriceLevel->orders.totalQuantity -= IDit->second->quantity;
+				atPriceLevel->orders.orders.erase(IDit->second);
 
-				if (atPriceLevel->second.orders.empty())
-					bookSide.erase(atPriceLevel); // erase key : value
+				if (atPriceLevel->orders.orders.empty())
+					bookSide.removeLevelAt(atPriceLevel->price); // erase key : value
 			};
 
 			(IDit->second->side == Side::bid) ? deleteFromSide(BidSide) : deleteFromSide(AskSide);
@@ -149,11 +185,10 @@ class OrderBook {
 					
 			auto addLimitAt = [price, &order] (auto &bookSide) {
 				
-				auto &level {bookSide[price]};
-				level.totalQuantity += order.quantity;
-				level.orders.push_back(order);
-				//auto it = std::prev(level.orders.end());
-				return std::prev(level.orders.end());
+				auto *level = bookSide.createLevel(price);
+				level->orders.totalQuantity += order.quantity;
+				level->orders.orders.push_back(order);
+				return std::prev(level->orders.orders.end());
 			};
 
 			if (side == Side::bid)
@@ -174,67 +209,71 @@ class OrderBook {
 
 		std::optional<Price> best_bid() const {
 
-			if (BidSide.empty())
+			auto best = BidSide.getBestLevel();
+			if (!best)
 				return std::nullopt;
 
-			return BidSide.begin()->first;
+			return best->price;
 		}
 
 		std::optional<Price> best_ask() const {
 
-			if (AskSide.empty())
+			auto best = AskSide.getBestLevel();
+			if (!best)
 				return std::nullopt;
 
-			return AskSide.begin()->first;
+			return best->price;
 		}
 
 		std::optional<std::size_t> order_count_at(Side side, Price price) const {
 
-			auto countAtSide = [price] (auto &bookSide) -> std::optional<std::size_t> {
-
-				auto it {bookSide.find(price)};
-				if (it == bookSide.end())
+			auto countAtSide = [price] (const auto &bookSide) -> std::optional<std::size_t> {
+				auto level {bookSide.getLevelAt(price)};
+				if (!level)
 					return std::nullopt;
-
-				return it->second.orders.size();
+				
+				return level->orders.orders.size();
 			};
 			return ((side == Side::bid) ? countAtSide(BidSide) : countAtSide(AskSide));
 		}
 
 		std::optional<Quantity>	total_quantity_at(Side side, Price price) const {
 
-			auto totalQuantityAtSide = [price] (auto &bookSide) -> std::optional<Quantity> {
+			auto totalQuantityAtSide = [price] (const auto &bookSide) -> std::optional<Quantity> {
 
-				auto it {bookSide.find(price)};
-				if (it == bookSide.end())
+				auto level {bookSide.getLevelAt(price)};
+				if (!level)
 					return std::nullopt;
 
-				return it->second.totalQuantity;
+				return level->orders.totalQuantity;
 			};
 			return ((side == Side::bid) ? totalQuantityAtSide(BidSide) : totalQuantityAtSide(AskSide));
 		}
 	
 	private:
 		std::unordered_map<OrderId, std::list<Order>::iterator>	IDs;
-		std::map<Price, OrdersList, CompareDescending>			BidSide;
-		std::map<Price, OrdersList>								AskSide;
 		OrderId													nextId {0};
+		BookSide<Side::bid>										BidSide;
+		BookSide<Side::ask>										AskSide;
 
-		template <typename BookSide>
-		void tradeAgainst(addLimitLog &log, Order &order, Side side, BookSide &bookSide)
+		template <typename SideT>
+		void tradeAgainst(addLimitLog &log, Order &order, Side side, SideT &bookSide)
 		{
 			while (order.quantity > 0 && !bookSide.empty()) {
-				auto bestPriceLevel = bookSide.begin();
-				bool compareBasedOnSide {(side == Side::bid) ? (bestPriceLevel->first <= order.price) : (bestPriceLevel->first >= order.price)};
+				auto bestPriceLevel = bookSide.getBestLevel();
+				if (!bestPriceLevel)
+					return ;
+
+				bool compareBasedOnSide {(side == Side::bid) ? (bestPriceLevel->price <= order.price) : (bestPriceLevel->price >= order.price)};
 
 				if (compareBasedOnSide) {
 					Trade		trade;
-					auto &bestOffer = bestPriceLevel->second.orders.front();
+					auto &bestOffer = bestPriceLevel->orders.orders.front();
 
 					trade.quantityTraded = std::min(bestOffer.quantity, order.quantity);
 					bestOffer.quantity -= trade.quantityTraded;
 
-					bestPriceLevel->second.totalQuantity -= trade.quantityTraded;
+					bestPriceLevel->orders.totalQuantity -= trade.quantityTraded;
 					order.quantity -= trade.quantityTraded;
 
 					if (side == Side::bid) {
@@ -258,14 +297,14 @@ class OrderBook {
 			}
 		}
 
-		template<typename BookSide>
-		void	remove_front_order(BookSide &bookSide, OrderId bestOfferId, const BookSide::iterator &level) {
+		template<typename SideT>
+		void	remove_front_order(SideT &bookSide, OrderId bestOfferId, PriceAndOrders *level) {
 			
-			auto &orderList = level->second.orders;
+			auto &orderList = level->orders.orders;
 			orderList.erase(orderList.begin());
 
 			if (orderList.empty())
-				bookSide.erase(level);
+				bookSide.removeBestLevel();
 
 			IDs.erase(bestOfferId);
 		}
