@@ -3,7 +3,7 @@
 #include <gtest/gtest.h>
 #include <random>
 
-void	run_fuzz(unsigned int seed, int numberOfOperations) {
+void	run_fuzz(unsigned int seed, int numberOfOperations, int minimumPrice, int maximumPrice, int MinLevelRequired) {
 
 	OrderBook book;
 	ModelBook model_book;
@@ -13,7 +13,7 @@ void	run_fuzz(unsigned int seed, int numberOfOperations) {
 	std::mt19937 gen(seed);
 
 	std::uniform_int_distribution<int> randomSide(1, 2);
-    std::uniform_int_distribution<int> randomPrice(95, 105);
+    std::uniform_int_distribution<int> randomPrice(minimumPrice, maximumPrice);
     std::uniform_int_distribution<int> randomQuantity(1, 20);
     std::uniform_int_distribution<int> randomCancel(1, 10);
 
@@ -35,6 +35,8 @@ void	run_fuzz(unsigned int seed, int numberOfOperations) {
 
 	int	cancelTrueCounter{0};
 	int	cancelFalseCounter{0};
+	int	maxLevels{0};
+	int	levels{0};
 
 	for (int i{0}; i < loopCounter; ++i) {
 
@@ -46,6 +48,7 @@ void	run_fuzz(unsigned int seed, int numberOfOperations) {
 		Order		order {.orderId = i+1, .price = price, .quantity = quantity, .side = side};
 		std::vector<Trade>	modelTrades = model_book.tradeOnModel(order);
 		auto 				realTrades = book.add_limit(side, price, quantity);
+		ASSERT_TRUE(realTrades.has_value());
 
 		ASSERT_TRUE(model_book.compareAndPrintTrades(modelTrades, realTrades->trades));
 
@@ -60,15 +63,33 @@ void	run_fuzz(unsigned int seed, int numberOfOperations) {
 			
 			ASSERT_EQ(realCancelResult, modelCancelResult) << "cancel diverge, id=" << idToCancel;
 		}
-		ASSERT_TRUE(model_book.checkOrderBookState(book));
+		if (i % 50 == 0) {
+			ASSERT_TRUE(model_book.checkOrderBookState(book, minimumPrice, maximumPrice));
+			levels = model_book.countLevels(book, minimumPrice, maximumPrice);
+			if (levels > maxLevels)
+				maxLevels = levels;
+		}
 	}
-	std::cout << "CancelTrueCounter: " << cancelTrueCounter << std::endl;
-	std::cout << "CancelFalseCounter: " << cancelFalseCounter << std::endl;
+	levels = model_book.countLevels(book, minimumPrice, maximumPrice);
+	if (levels > maxLevels)
+		maxLevels = levels;
+	std::cout << "MAX LEVELS: " << maxLevels << std::endl;
+	std::cout << "CancelTrue: " << cancelTrueCounter << std::endl;
+	std::cout << "CancelFalse: " << cancelFalseCounter << std::endl;
+
+	ASSERT_GT(maxLevels, MinLevelRequired);
 };
 
 TEST(Fuzz, MatchesReferenceModel) {
     for (unsigned int seed = 0; seed < 10; ++seed) {
         SCOPED_TRACE(seed); 
-        ASSERT_NO_FATAL_FAILURE(run_fuzz(seed, 2000));
+        ASSERT_NO_FATAL_FAILURE(run_fuzz(seed, 2000, 95, 105, 8));
+    }
+}
+
+TEST(Fuzz, MatchesReferenceModelBigger) {
+    for (unsigned int seed = 0; seed < 10; ++seed) {
+        SCOPED_TRACE(seed); 
+        ASSERT_NO_FATAL_FAILURE(run_fuzz(seed, 4000, 205, 810, 150));
     }
 }

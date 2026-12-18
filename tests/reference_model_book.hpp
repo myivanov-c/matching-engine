@@ -213,9 +213,21 @@ class	ModelBook {
 			return bestAsk;
 		}
 
-		bool checkOrderBookState(const OrderBook &book) {
+		int	countLevels(const OrderBook &book, int min, int max) {
+			int counter{0};
+
 			for (Side side : {Side::bid, Side::ask}) {
-				for (Price price = 95; price <= 105; ++price) {
+				for (Price price = min; price <= max; ++price) {
+					if (book.order_count_at(side, price).has_value())
+						++counter;
+				}
+			}
+			return counter;
+		}
+
+		bool checkOrderBookState(const OrderBook &book,  int minimumPrice, int maximumPrice) {
+			for (Side side : {Side::bid, Side::ask}) {
+				for (Price price = minimumPrice; price <= maximumPrice; ++price) {
 					if (book.order_count_at(side, price) != model_order_count_at(side, price)) {
 						std::cout << "ERROR: order_count differ\n";
 						std::cout << "Side: " << (side == Side::bid ? "BID" : "ASK") << '\n';

@@ -7,7 +7,10 @@ int	main() {
 	OrderBook book;
 	ModelBook model_book;
 
+
 	int loopCounter = 10000;
+	int	minimumPrice = 95;
+	int maximumPrice = 105;
 
 	unsigned int seed {132};
 	std::mt19937 gen(seed);
@@ -69,7 +72,7 @@ int	main() {
 			}
 		}
 
-		if (!model_book.checkOrderBookState(book))
+		if (!model_book.checkOrderBookState(book, minimumPrice, maximumPrice))
 			break;
 	}
 	std::cout << "CancelTrueCounter: " << cancelTrueCounter << std::endl;
