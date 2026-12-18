@@ -168,6 +168,14 @@ Caveats:
 - Benchmarks run on CI are not used, since shared runners are too noisy.
 - Each benchmark measures a pair of operations, so no number above is the cost of a single `add_limit` or a single `cancel`.
 
+### Experiments
+
+Changes that were measured and **not** merged are documented too, with the numbers that led to the decision.
+
+| Experiment | Change | Result | Notes |
+|---|---|---|---|
+| v1.1 (branch `v1.1-sorted-vector`) | Price levels in a sorted `std::vector` instead of `std::map` | Not merged | [docs/v1.1-sorted-vector.md](docs/v1.1-sorted-vector.md) |
+
 ## Limitations and roadmap
 
 Current limitations:
@@ -178,7 +186,7 @@ Current limitations:
 
 Planned (each step is measured and documented as a new version):
 
-- Profiling the baseline to find where the time goes (allocation, tree search, cache misses)
+- Reducing allocations (for example with a pool allocator): in the baseline profile, most of the time of a shallow `add + cancel` is spent in `malloc` / `free`
 - Optimizations driven by profiling, validated against the reference model
 - A TCP gateway with a binary protocol
 - A network thread and a matching thread connected by a lock-free queue
